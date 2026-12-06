@@ -7,6 +7,15 @@
 const FETCH_TIMEOUT = 10000
 
 /**
+ * 模拟浏览器正常访问资料页时的请求头
+ * UA / Referer / Origin 属于浏览器禁止脚本设置的字段，无需也无法手动指定
+ */
+const FETCH_HEADERS: Record<string, string> = {
+  Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+  'Accept-Language': 'zh-CN,zh;q=0.9',
+}
+
+/**
  * 带超时控制的 fetch 请求
  * @param url 请求地址
  * @param timeout 超时时间（毫秒）
@@ -17,7 +26,11 @@ async function fetchWithTimeout(url: string, timeout: number): Promise<Response>
   const timeoutId = setTimeout(() => controller.abort(), timeout)
 
   try {
-    const response = await fetch(url, { signal: controller.signal })
+    const response = await fetch(url, {
+      signal: controller.signal,
+      headers: FETCH_HEADERS,
+      credentials: 'include',
+    })
     clearTimeout(timeoutId)
     return response
   } catch (error) {
@@ -32,7 +45,9 @@ async function fetchWithTimeout(url: string, timeout: number): Promise<Response>
  * @returns 违规信息 DOM 元素，如果没有违规记录或请求失败则返回 null
  */
 export async function fetchUserViolation(uid: string): Promise<Element | null> {
-  const userInfoUrl = `https://www.52pojie.cn/home.php?mod=space&uid=${uid}&do=profile&from=space`
+  // 参数顺序必须保持 mod=space&do=profile&uid=xxx：写成 mod=space&uid=xxx&do=profile
+  // 会被站点 WAF 判定为爬虫，返回 JS 挑战页而不是资料页
+  const userInfoUrl = `https://www.52pojie.cn/home.php?mod=space&do=profile&uid=${uid}`
 
   try {
     const response = await fetchWithTimeout(userInfoUrl, FETCH_TIMEOUT)
